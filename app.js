@@ -1,5 +1,5 @@
 import {
-  buildingBands, catalogUrl, fallbackTileset, minatoMiraiWardCodes, orbit,
+  buildingBands, catalogUrl, fallbackTileset, minatoMiraiTilesets, minatoMiraiWardCodes, orbit,
   screenSpaceError, yokohamaCityCode,
 } from "./config.js";
 
@@ -100,14 +100,14 @@ async function start() {
     }
   });
 
+  const MH = "Number(${feature['bldg:measuredHeight']})";
+  const H2 = "Number(${feature['measuredHeight']})";
+  const H = `((${MH} > 0) ? ${MH} : ${H2})`;
   const style = new C.Cesium3DTileStyle({
-    defines: {
-      height: "(Number(${bldg:measuredHeight}) > 0 ? Number(${bldg:measuredHeight}) : Number(${measuredHeight}))",
-    },
     color: {
       conditions: [
         ...buildingBands.map(({ minimum, color }) => [
-          `\${height} > 0 && \${height} >= ${minimum}`, `color('${color}')`,
+          `${H} ${minimum === 0 ? ">" : ">="} ${minimum}`, `color('${color}')`,
         ]),
         ["true", "color('#eadde8')"],
       ],
@@ -129,14 +129,20 @@ async function start() {
     return loaded;
   }
 
-  status.textContent = "横浜市の建物データを照会中";
   let tilesets;
   let source = "PLATEAU 横浜市 LOD2";
+  status.textContent = `${source} 西区・中区のTilesetを読み込み中`;
   try {
-    const urls = await findYokohamaTilesets();
-    if (urls.length) tilesets = await loadTilesets(urls);
+    tilesets = await loadTilesets(minatoMiraiTilesets);
   } catch (error) {
-    console.warn("横浜市のTilesetを読み込めませんでした", error);
+    console.warn("西区・中区の直接配信Tilesetを読み込めませんでした", error);
+    status.textContent = "横浜市の建物データを照会中";
+    try {
+      const urls = await findYokohamaTilesets();
+      if (urls.length) tilesets = await loadTilesets(urls);
+    } catch (catalogError) {
+      console.warn("カタログ経由で横浜市のTilesetを読み込めませんでした", catalogError);
+    }
   }
   if (!tilesets) {
     source = "PLATEAU 全国LOD2（代替配信）";
