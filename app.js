@@ -2,12 +2,15 @@ import {
   buildingBands, catalogUrl, fallbackTileset, minatoMiraiTilesets, minatoMiraiWardCodes,
   loadTimeouts, resolutionScale, screenSpaceError, yokohamaCityCode,
 } from "./config.js";
-import { configureSceneEffects, createCameraTour, createFerrisWheel } from "./scene-effects.js";
+import { configureSceneEffects, createCameraTour, createFerrisWheel, createLandmarkLabels } from "./scene-effects.js";
 
 const status = document.querySelector("#status");
 const tour = document.querySelector("#tour");
 const light = document.querySelector("#light");
 const fps = document.querySelector("#fps");
+const labels = document.querySelector("#labels");
+const day = document.querySelector("#day");
+const evening = document.querySelector("#evening");
 
 async function findYokohamaTilesets(signal) {
   const response = await fetch(catalogUrl, {
@@ -66,6 +69,9 @@ async function start() {
     fps.textContent = "待機";
     tour.disabled = true;
     light.disabled = true;
+    labels.disabled = true;
+    day.disabled = true;
+    evening.disabled = true;
     // A renderError listener runs inside Cesium's render loop.
     queueMicrotask(() => viewer.destroy());
     console.error(error);
@@ -73,7 +79,6 @@ async function start() {
 
   try {
     scene.renderError.addEventListener((_scene, error) => fail(error));
-    scene.backgroundColor = C.Color.fromCssColorString("#e5e5f4");
     scene.globe.baseColor = C.Color.fromCssColorString("#dce8ea");
     scene.screenSpaceCameraController.enableInputs = false;
     viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
@@ -82,7 +87,23 @@ async function start() {
       rectangle: C.Rectangle.fromDegrees(139.58, 35.40, 139.70, 35.51),
     }));
 
-    configureSceneEffects(C, scene);
+    const applySceneLook = configureSceneEffects(C, scene);
+    function selectSceneLook(mode) {
+      applySceneLook(mode);
+      day.setAttribute("aria-pressed", String(mode === "day"));
+      evening.setAttribute("aria-pressed", String(mode === "evening"));
+    }
+    selectSceneLook("day");
+    day.disabled = false;
+    evening.disabled = false;
+    day.addEventListener("click", () => selectSceneLook("day"), { signal });
+    evening.addEventListener("click", () => selectSceneLook("evening"), { signal });
+
+    const showLabels = createLandmarkLabels(C, viewer);
+    showLabels(labels.checked);
+    labels.disabled = false;
+    labels.addEventListener("change", () => showLabels(labels.checked), { signal });
+
     const moveCamera = createCameraTour(C, viewer);
     const rotateWheel = createFerrisWheel(C, scene);
     moveCamera(0);

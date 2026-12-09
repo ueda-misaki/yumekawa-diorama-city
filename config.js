@@ -12,7 +12,7 @@ export const cameraTour = {
   minimumAspectRatio: 0.65,
   // Each duration is the travel time from this pose to the next.
   keyframes: [
-    { longitude: 139.63475, latitude: 35.45565, height: 55, heading: 295, pitch: -34, range: 1230, seconds: 9 },
+    { longitude: 139.63540, latitude: 35.45655, height: 140, heading: 278, pitch: -25, range: 875, seconds: 9 },
     { longitude: 139.63805, latitude: 35.45770, height: 36, heading: 245, pitch: -10, range: 580, seconds: 10 },
     { longitude: 139.63155, latitude: 35.45495, height: 135, heading: 270, pitch: -13, range: 545, seconds: 10 },
     { longitude: 139.63690, latitude: 35.45530, height: 66, heading: 340, pitch: -18, range: 440, seconds: 14 },
@@ -31,14 +31,39 @@ export const ferrisWheel = {
   periodSeconds: 100,
 };
 
-export const lighting = { east: -0.45, north: 0.5, up: -1, intensity: 2.0 };
-export const haze = { near: 2050, far: 4500, color: "#f2dce9", opacity: 0.48, density: 0.00008 };
+export const sceneLooks = {
+  day: {
+    light: { east: -0.18, north: 0.22, up: -1, intensity: 3.0, color: "#ffffff" },
+    backgroundColor: "#e5e5f4",
+    hazeColor: "#f2dce9",
+  },
+  evening: {
+    light: { east: 0.85, north: 0.24, up: -0.60, intensity: 2.7, color: "#ffd2ab" },
+    backgroundColor: "#f9d7cd",
+    hazeColor: "#f8cbbb",
+  },
+};
+export const haze = { near: 2050, far: 4500, opacity: 0.48, density: 0.00008 };
+
+export const landmarks = [
+  { name: "ランドマークタワー", longitude: 139.63167, latitude: 35.45472, height: 320 },
+  {
+    name: "コスモクロック21",
+    longitude: ferrisWheel.longitude,
+    latitude: ferrisWheel.latitude,
+    height: ferrisWheel.baseHeight + ferrisWheel.hubHeight + ferrisWheel.radius + 14,
+  },
+  { name: "パシフィコ横浜", longitude: 139.63639, latitude: 35.45833, height: 60 },
+  { name: "インターコンチネンタルホテル", longitude: 139.63720, latitude: 35.45760, height: 160 },
+  { name: "横浜赤レンガ倉庫", longitude: 139.64250, latitude: 35.45200, height: 34 },
+  { name: "日本丸メモリアルパーク", longitude: 139.63345, latitude: 35.45448, height: 55 },
+];
 export const loadTimeouts = { catalogMs: 8000, tilesetMs: 12000, visibilityMs: 18000 };
 export const screenSpaceError = { light: 32, detail: 12 };
 export const resolutionScale = { light: 0.8, detail: 1.0 };
 export const buildingBands = [
-  { minimum: 140, color: "#fff0bb" },
-  { minimum: 60, color: "#aee9d4" },
-  { minimum: 20, color: "#d3b9f5" },
-  { minimum: 0, color: "#f8b8d1" },
+  { minimum: 140, color: "#fdf3d5" },
+  { minimum: 60, color: "#c9ecde" },
+  { minimum: 20, color: "#ded3f8" },
+  { minimum: 0, color: "#f6d2e0" },
 ];

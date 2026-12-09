@@ -38,6 +38,7 @@ h1 { margin: 0; font-size: clamp(1.15rem, 4.5vw, 1.55rem); }
 #status { margin: 10px 0; font-size: .8rem; }
 .controls, .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .controls { font-size: .85rem; }
+.scene-controls { margin-top: 8px; }
 button {
   font: inherit;
   color: inherit;
@@ -48,15 +49,20 @@ button {
 }
 button:enabled, input:enabled { cursor: pointer; }
 button:disabled { opacity: .6; }
+button[aria-pressed="true"] {
+  background: #745989;
+  border-color: #745989;
+  color: #fff;
+}
 input { accent-color: #745989; }
 #fps { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .legend { list-style: none; padding: 0; margin: 10px 0 0; font-size: .75rem; }
 .legend li { display: flex; align-items: center; gap: 4px; }
 .legend i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #40345135; }
-.pink { background: #f8b8d1; }
-.lavender { background: #d3b9f5; }
-.mint { background: #aee9d4; }
-.cream { background: #fff0bb; }
+.pink { background: #f6d2e0; }
+.lavender { background: #ded3f8; }
+.mint { background: #c9ecde; }
+.cream { background: #fdf3d5; }
 
 footer {
   bottom: calc(26px + env(safe-area-inset-bottom));

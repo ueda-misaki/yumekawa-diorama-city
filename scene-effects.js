@@ -1,4 +1,4 @@
-import { cameraTour, ferrisWheel, haze, lighting } from "./config.js";
+import { cameraTour, ferrisWheel, haze, landmarks, sceneLooks } from "./config.js";
 
 export function createCameraTour(C, viewer) {
   const { keyframes, minimumAspectRatio, openingHoldSeconds } = cameraTour;
@@ -84,19 +84,39 @@ export function createFerrisWheel(C, scene) {
   return rotate;
 }
 
+export function createLandmarkLabels(C, viewer) {
+  const labels = landmarks.map(({ name, longitude, latitude, height }) => viewer.entities.add({
+    position: C.Cartesian3.fromDegrees(longitude, latitude, height),
+    label: {
+      text: name,
+      font: "600 14px sans-serif",
+      fillColor: C.Color.WHITE,
+      outlineColor: C.Color.fromCssColorString("#963c66"),
+      outlineWidth: 3,
+      style: C.LabelStyle.FILL_AND_OUTLINE,
+      showBackground: true,
+      backgroundColor: C.Color.fromCssColorString("#fff4d4c9"),
+      backgroundPadding: new C.Cartesian2(6, 4),
+      verticalOrigin: C.VerticalOrigin.BOTTOM,
+      scaleByDistance: new C.NearFarScalar(350, 1, 2400, 0.55),
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+    },
+  }));
+  return (visible) => {
+    for (const label of labels) label.show = visible;
+    viewer.scene.requestRender();
+  };
+}
+
 export function configureSceneEffects(C, scene) {
   const opening = cameraTour.keyframes[0];
   const enu = C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(opening.longitude, opening.latitude));
-  const direction = C.Matrix4.multiplyByPointAsVector(
-    enu, new C.Cartesian3(lighting.east, lighting.north, lighting.up), new C.Cartesian3(),
-  );
-  scene.light = new C.DirectionalLight({ direction, color: C.Color.WHITE, intensity: lighting.intensity });
   scene.fog.enabled = true;
   scene.fog.renderable = false;
   scene.fog.density = haze.density;
-  scene.postProcessStages.add(new C.PostProcessStage({
+  const hazeStage = scene.postProcessStages.add(new C.PostProcessStage({
     uniforms: {
-      hazeColor: C.Color.fromCssColorString(haze.color),
+      hazeColor: C.Color.fromCssColorString(sceneLooks.day.hazeColor),
       hazeNear: haze.near,
       hazeFar: haze.far,
       hazeOpacity: haze.opacity,
@@ -120,4 +140,17 @@ export function configureSceneEffects(C, scene) {
       }
     `,
   }));
+
+  return (mode) => {
+    const { light, backgroundColor, hazeColor } = sceneLooks[mode];
+    const direction = C.Matrix4.multiplyByPointAsVector(
+      enu, new C.Cartesian3(light.east, light.north, light.up), new C.Cartesian3(),
+    );
+    scene.light = new C.DirectionalLight({
+      direction, color: C.Color.fromCssColorString(light.color), intensity: light.intensity,
+    });
+    scene.backgroundColor = C.Color.fromCssColorString(backgroundColor);
+    hazeStage.uniforms.hazeColor = C.Color.fromCssColorString(hazeColor);
+    scene.requestRender();
+  };
 }
