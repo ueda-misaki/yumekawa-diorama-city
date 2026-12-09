@@ -8,8 +8,15 @@
 body { margin: 0; }
 
 #scene {
+  --top-band: #f5dfedb3;
+  --bottom-band: #f5dfedb3;
   position: fixed;
   inset: 0;
+}
+
+#scene[data-look="evening"] {
+  --top-band: #ffd1a8d9;
+  --bottom-band: #ffbca9c7;
 }
 
 #scene .cesium-viewer-bottom {
@@ -85,12 +92,12 @@ footer a { color: inherit; }
 
 #scene::before {
   top: 0;
-  background: linear-gradient(to bottom, #f5dfedb3, #f5dfed00);
+  background: linear-gradient(to bottom, var(--top-band), transparent);
 }
 
 #scene::after {
   bottom: 0;
-  background: linear-gradient(to top, #f5dfedb3, #f5dfed00);
+  background: linear-gradient(to top, var(--bottom-band), transparent);
 }
 
 .panel, footer, #scene .cesium-viewer-bottom { z-index: 2; }

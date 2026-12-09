@@ -1,6 +1,6 @@
 import {
-  buildingBands, catalogUrl, fallbackTileset, minatoMiraiTilesets, minatoMiraiWardCodes,
-  loadTimeouts, resolutionScale, screenSpaceError, yokohamaCityCode,
+  buildingBands, cameraTour, catalogUrl, fallbackTileset, minatoMiraiTilesets, minatoMiraiWardCodes,
+  loadTimeouts, resolutionScale, sceneLooks, screenSpaceError, yokohamaCityCode,
 } from "./config.js";
 import { configureSceneEffects, createCameraTour, createFerrisWheel, createLandmarkLabels } from "./scene-effects.js";
 
@@ -11,6 +11,7 @@ const fps = document.querySelector("#fps");
 const labels = document.querySelector("#labels");
 const day = document.querySelector("#day");
 const evening = document.querySelector("#evening");
+const sceneElement = document.querySelector("#scene");
 
 async function findYokohamaTilesets(signal) {
   const response = await fetch(catalogUrl, {
@@ -88,7 +89,10 @@ async function start() {
     }));
 
     const applySceneLook = configureSceneEffects(C, scene);
+    const wheel = createFerrisWheel(C, scene);
     function selectSceneLook(mode) {
+      sceneElement.dataset.look = mode;
+      wheel.setLook(sceneLooks[mode].wheel);
       applySceneLook(mode);
       day.setAttribute("aria-pressed", String(mode === "day"));
       evening.setAttribute("aria-pressed", String(mode === "evening"));
@@ -105,7 +109,6 @@ async function start() {
     labels.addEventListener("change", () => showLabels(labels.checked), { signal });
 
     const moveCamera = createCameraTour(C, viewer);
-    const rotateWheel = createFerrisWheel(C, scene);
     moveCamera(0);
 
     const clock = viewer.clock;
@@ -142,17 +145,18 @@ async function start() {
       moveCamera(seconds);
       scene.requestRender();
     });
-    resize.observe(document.querySelector("#scene"));
+    resize.observe(sceneElement);
     signal.addEventListener("abort", () => resize.disconnect(), { once: true });
 
     scene.preUpdate.addEventListener((_scene, time) => {
       if (!ready || !playing || document.hidden || signal.aborted) return;
-      if (previousTime) {
-        seconds += Math.max(0, C.JulianDate.secondsDifference(time, previousTime));
-        moveCamera(seconds);
-        rotateWheel(seconds);
-      }
+      const dt = previousTime ? C.JulianDate.secondsDifference(time, previousTime) : 0;
       previousTime = C.JulianDate.clone(time, clockSample);
+      const step = Math.min(cameraTour.maximumStepSeconds, Math.max(0, dt));
+      if (step === 0) return;
+      seconds += step;
+      moveCamera(seconds);
+      wheel.rotate(seconds);
     });
     scene.postRender.addEventListener(() => {
       if (!ready || !playing || document.hidden || signal.aborted) return;

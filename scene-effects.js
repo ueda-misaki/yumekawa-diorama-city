@@ -1,4 +1,4 @@
-import { cameraTour, ferrisWheel, haze, landmarks, sceneLooks } from "./config.js";
+import { cameraTour, colorGrade, ferrisWheel, haze, landmarks, sceneLooks } from "./config.js";
 
 export function createCameraTour(C, viewer) {
   const { keyframes, minimumAspectRatio, openingHoldSeconds } = cameraTour;
@@ -32,9 +32,9 @@ export function createCameraTour(C, viewer) {
 }
 
 export function createFerrisWheel(C, scene) {
-  const { longitude, latitude, baseHeight, hubHeight, radius, rimBearingDegrees, gondolas, periodSeconds } = ferrisWheel;
+  const { longitude, latitude, baseHeight, hubHeight, radius, faceBearingDegrees, gondolas, periodSeconds } = ferrisWheel;
   const enu = C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(longitude, latitude, baseHeight));
-  const bearing = C.Math.toRadians(rimBearingDegrees);
+  const bearing = C.Math.toRadians(faceBearingDegrees + 90);
   const position = (across, height, depth = 0, result = new C.Cartesian3()) =>
     C.Matrix4.multiplyByPoint(enu, new C.Cartesian3(
       Math.sin(bearing) * across + Math.cos(bearing) * depth,
@@ -51,7 +51,9 @@ export function createFerrisWheel(C, scene) {
     const angle = index * C.Math.TWO_PI / 96;
     return position(radius * Math.cos(angle), hubHeight + radius * Math.sin(angle));
   });
-  lines.add({ positions: rim, width: 6, material: glow("#ff8fbd", 0.23) });
+  const day = sceneLooks.day.wheel;
+  const rimMaterial = glow(day.rim, day.glowPower);
+  lines.add({ positions: rim, width: 6, material: rimMaterial });
   const hub = position(0, hubHeight);
   for (const side of [-1, 1]) {
     lines.add({
@@ -63,10 +65,8 @@ export function createFerrisWheel(C, scene) {
 
   const spokesMaterial = glow("#ffb5d4", 0.12);
   const spokes = Array.from({ length: gondolas }, () => lines.add({ width: 2, material: spokesMaterial }));
-  const cabins = Array.from({ length: gondolas }, (_, index) => pods.add({
+  const cabins = Array.from({ length: gondolas }, () => pods.add({
     pixelSize: 8,
-    color: C.Color.fromCssColorString(index % 3 === 0 ? "#fff0bb" : "#ffd5e7"),
-    outlineColor: C.Color.fromCssColorString("#f391bd"),
     outlineWidth: 1,
     scaleByDistance: new C.NearFarScalar(300, 1.15, 2200, 0.55),
   }));
@@ -80,16 +80,29 @@ export function createFerrisWheel(C, scene) {
       cabins[index].position = tip;
     }
   };
+  function setLook({ rim, glowPower, cabins: colors, outline }) {
+    rimMaterial.uniforms.color = C.Color.fromCssColorString(rim);
+    rimMaterial.uniforms.glowPower = glowPower;
+    const cabinColors = colors.map((color) => C.Color.fromCssColorString(color));
+    const outlineColor = C.Color.fromCssColorString(outline);
+    for (const [index, cabin] of cabins.entries()) {
+      cabin.color = cabinColors[index % 3 === 0 ? 0 : 1];
+      cabin.outlineColor = outlineColor;
+    }
+  }
   rotate(0);
-  return rotate;
+  return { rotate, setLook };
 }
 
 export function createLandmarkLabels(C, viewer) {
-  const labels = landmarks.map(({ name, longitude, latitude, height }) => viewer.entities.add({
+  const labels = landmarks.map(({
+    name, longitude, latitude, height, fontSize = 14,
+    distanceScale = [350, 1, 2400, 0.55], displayDistance,
+  }) => viewer.entities.add({
     position: C.Cartesian3.fromDegrees(longitude, latitude, height),
     label: {
       text: name,
-      font: "600 14px sans-serif",
+      font: `600 ${fontSize}px sans-serif`,
       fillColor: C.Color.WHITE,
       outlineColor: C.Color.fromCssColorString("#963c66"),
       outlineWidth: 3,
@@ -98,7 +111,9 @@ export function createLandmarkLabels(C, viewer) {
       backgroundColor: C.Color.fromCssColorString("#fff4d4c9"),
       backgroundPadding: new C.Cartesian2(6, 4),
       verticalOrigin: C.VerticalOrigin.BOTTOM,
-      scaleByDistance: new C.NearFarScalar(350, 1, 2400, 0.55),
+      scaleByDistance: new C.NearFarScalar(...distanceScale),
+      distanceDisplayCondition: displayDistance === undefined
+        ? undefined : new C.DistanceDisplayCondition(0, displayDistance),
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     },
   }));
@@ -140,6 +155,34 @@ export function configureSceneEffects(C, scene) {
       }
     `,
   }));
+
+  const gradeStage = scene.postProcessStages.add(new C.PostProcessStage({
+    name: "pastel-color-grade",
+    uniforms: {
+      shadowLift: colorGrade.lift,
+      saturation: colorGrade.saturation,
+      contrast: colorGrade.contrast,
+      strength: colorGrade.strength,
+    },
+    fragmentShader: `
+      uniform sampler2D colorTexture;
+      uniform float shadowLift;
+      uniform float saturation;
+      uniform float contrast;
+      uniform float strength;
+      in vec2 v_textureCoordinates;
+      void main() {
+        vec4 color = texture(colorTexture, v_textureCoordinates);
+        float luma = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float shadows = 1.0 - smoothstep(0.0, 0.72, luma);
+        vec3 graded = mix(vec3(luma), color.rgb, saturation);
+        graded = mix(graded, vec3(1.0), shadowLift * shadows);
+        graded = mix(vec3(0.5), graded, contrast);
+        out_FragColor = vec4(mix(color.rgb, clamp(graded, 0.0, 1.0), strength), color.a);
+      }
+    `,
+  }));
+  gradeStage.enabled = colorGrade.enabled;
 
   return (mode) => {
     const { light, backgroundColor, hazeColor } = sceneLooks[mode];

@@ -9,14 +9,16 @@ export const minatoMiraiTilesets = [
 
 export const cameraTour = {
   openingHoldSeconds: 4,
+  maximumStepSeconds: 0.1,
   minimumAspectRatio: 0.65,
   // Each duration is the travel time from this pose to the next.
   keyframes: [
-    { longitude: 139.63540, latitude: 35.45655, height: 140, heading: 278, pitch: -25, range: 875, seconds: 9 },
+    { longitude: 139.63465, latitude: 35.45525, height: 115, heading: 315, pitch: -23, range: 1010, seconds: 9 },
     { longitude: 139.63805, latitude: 35.45770, height: 36, heading: 245, pitch: -10, range: 580, seconds: 10 },
-    { longitude: 139.63155, latitude: 35.45495, height: 135, heading: 270, pitch: -13, range: 545, seconds: 10 },
+    { longitude: 139.63155, latitude: 35.45495, height: 180, heading: 270, pitch: -13, range: 545, seconds: 10 },
     { longitude: 139.63690, latitude: 35.45530, height: 66, heading: 340, pitch: -18, range: 440, seconds: 14 },
     { longitude: 139.63690, latitude: 35.45530, height: 66, heading: 520, pitch: -24, range: 475, seconds: 9 },
+    { longitude: 139.64250, latitude: 35.45200, height: 34, heading: 575, pitch: -20, range: 365, seconds: 8 },
   ],
 };
 
@@ -26,7 +28,7 @@ export const ferrisWheel = {
   baseHeight: 8,
   hubHeight: 58,
   radius: 50,
-  rimBearingDegrees: 135,
+  faceBearingDegrees: 135,
   gondolas: 24,
   periodSeconds: 100,
 };
@@ -36,17 +38,23 @@ export const sceneLooks = {
     light: { east: -0.18, north: 0.22, up: -1, intensity: 3.0, color: "#ffffff" },
     backgroundColor: "#e5e5f4",
     hazeColor: "#f2dce9",
+    wheel: { rim: "#ff8fbd", glowPower: 0.23, cabins: ["#fff0bb", "#ffd5e7"], outline: "#f391bd" },
   },
   evening: {
-    light: { east: 0.85, north: 0.24, up: -0.60, intensity: 2.7, color: "#ffd2ab" },
-    backgroundColor: "#f9d7cd",
-    hazeColor: "#f8cbbb",
+    light: { east: 0.85, north: 0.24, up: -0.60, intensity: 2.7, color: "#ffbf91" },
+    backgroundColor: "#ffd1ac",
+    hazeColor: "#ffbf9f",
+    wheel: { rim: "#ff65a6", glowPower: 0.36, cabins: ["#ffbb63", "#ff95cd"], outline: "#fff0c9" },
   },
 };
 export const haze = { near: 2050, far: 4500, opacity: 0.48, density: 0.00008 };
+export const colorGrade = { enabled: true, lift: 0.26, saturation: 0.9, contrast: 0.94, strength: 0.9 };
 
 export const landmarks = [
-  { name: "ランドマークタワー", longitude: 139.63167, latitude: 35.45472, height: 320 },
+  {
+    name: "ランドマークタワー", longitude: 139.63167, latitude: 35.45472, height: 320,
+    fontSize: 17, distanceScale: [450, 1, 3000, 0.85],
+  },
   {
     name: "コスモクロック21",
     longitude: ferrisWheel.longitude,
@@ -55,8 +63,8 @@ export const landmarks = [
   },
   { name: "パシフィコ横浜", longitude: 139.63639, latitude: 35.45833, height: 60 },
   { name: "インターコンチネンタルホテル", longitude: 139.63720, latitude: 35.45760, height: 160 },
-  { name: "横浜赤レンガ倉庫", longitude: 139.64250, latitude: 35.45200, height: 34 },
-  { name: "日本丸メモリアルパーク", longitude: 139.63345, latitude: 35.45448, height: 55 },
+  { name: "横浜赤レンガ倉庫", longitude: 139.64250, latitude: 35.45200, height: 34, displayDistance: 500 },
+  { name: "日本丸メモリアルパーク", longitude: 139.63345, latitude: 35.45448, height: 55, displayDistance: 1200 },
 ];
 export const loadTimeouts = { catalogMs: 8000, tilesetMs: 12000, visibilityMs: 18000 };
 export const screenSpaceError = { light: 32, detail: 12 };
