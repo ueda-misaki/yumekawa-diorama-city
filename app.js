@@ -177,16 +177,14 @@ async function start() {
       }
     });
 
-    const loading = createTilesetLoader(C, viewer, signal);
-    const firstVisible = await loading.load();
+    const loading = createTilesetLoader(C, viewer, signal, fail);
+    const source = await loading.load();
     if (signal.aborted) return;
-    if (!firstVisible) throw new Error("各配信元で期限内に表示可能な建物タイルを取得できませんでした。");
 
-    status.textContent = `${firstVisible} · 開幕の建物タイルを読み込み中`;
     await loading.waitForOpening();
     if (signal.aborted) return;
 
-    status.textContent = firstVisible;
+    status.textContent = source;
     ready = true;
     updatePlayback();
   } catch (error) {
@@ -194,7 +192,7 @@ async function start() {
   }
 }
 
-function createTilesetLoader(C, viewer, signal) {
+function createTilesetLoader(C, viewer, signal, fail) {
   const scene = viewer.scene;
   const MH = "Number(${feature['bldg:measuredHeight']})";
   const H2 = "Number(${feature['measuredHeight']})";
@@ -211,11 +209,16 @@ function createTilesetLoader(C, viewer, signal) {
   });
   const tilesets = new Map();
   const mode = () => light.checked ? "light" : "detail";
-  let firstVisible;
-  const pendingRoots = new Set();
+  let source;
+  let pendingRoots = 0;
+  let slow = false;
+  let visibilityTimer;
+  let openingComplete = false;
+  const rootErrors = [];
+  signal.addEventListener("abort", () => clearTimeout(visibilityTimer), { once: true });
   const initialTilesLoaded = new Set();
   const visibleTiles = new Set();
-  const removeVisibilityListeners = [];
+  const removeOpeningListeners = [];
   const loadListeners = new Set();
   const notifyLoad = () => {
     for (const check of loadListeners) check();
@@ -249,65 +252,87 @@ function createTilesetLoader(C, viewer, signal) {
     });
   }
 
-  function addTileset(url, source) {
-    const deadline = performance.now() + loadTimeouts.visibilityMs;
-    pendingRoots.add(finishRoot);
-    function finishRoot() {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", finishRoot);
-      pendingRoots.delete(finishRoot);
-      notifyLoad();
-    }
-    const timer = setTimeout(finishRoot, loadTimeouts.visibilityMs);
-    signal.addEventListener("abort", finishRoot, { once: true });
-    C.Cesium3DTileset.fromUrl(url, {
-      maximumScreenSpaceError: screenSpaceError[mode()],
-      shadows: C.ShadowMode.DISABLED,
-      colorBlendMode: C.Cesium3DTileColorBlendMode.REPLACE,
-    }).then((tileset) => {
-      if (signal.aborted || performance.now() >= deadline) {
-        tileset.destroy();
-        return;
-      }
+  function updateLoadingStatus() {
+    if (signal.aborted || openingComplete) return;
+    const message = visibleTiles.size === 0 && slow
+      ? "建物タイルの読み込みに時間がかかっています"
+      : "建物タイルを読み込み中";
+    const progress = visibleTiles.size === 0 ? "" : `（可視タイル ${visibleTiles.size} 枚以上）`;
+    status.textContent = `${source} · ${message}${progress}`;
+  }
 
-      tileset.style = style;
-      tileset.maximumScreenSpaceError = screenSpaceError[mode()];
-      tileset.tileFailed.addEventListener((error) => console.warn(error.message, error.url));
-      tileset.initialTilesLoaded?.addEventListener(() => {
+  async function addTileset(url) {
+    let tileset;
+    try {
+      tileset = await C.Cesium3DTileset.fromUrl(url, {
+        maximumScreenSpaceError: screenSpaceError[mode()],
+        shadows: C.ShadowMode.DISABLED,
+        colorBlendMode: C.Cesium3DTileColorBlendMode.REPLACE,
+      });
+    } catch (error) {
+      if (!signal.aborted) {
+        rootErrors.push(`${source} · ${error.message ?? error}`);
+        console.warn("建物のTilesetを読み込めませんでした", url, error);
+      }
+      return;
+    }
+
+    if (signal.aborted) {
+      tileset.destroy();
+      return;
+    }
+
+    tileset.style = style;
+    tileset.maximumScreenSpaceError = screenSpaceError[mode()];
+    tileset.tileFailed.addEventListener((error) => console.warn(error.message, error.url));
+    if (!openingComplete) {
+      const removeInitialListener = tileset.initialTilesLoaded?.addEventListener(() => {
         initialTilesLoaded.add(tileset);
         notifyLoad();
       });
-      const removeListener = tileset.tileVisible.addEventListener((tile) => {
+      const removeVisibleListener = tileset.tileVisible.addEventListener((tile) => {
         const { content } = tile;
         if (!(content.featuresLength > 0 || content.trianglesLength > 0)) return;
-        if (signal.aborted) return;
-        firstVisible ??= source;
-        if (visibleTiles.size >= cameraTour.openingFallbackMinTiles) return;
+        if (signal.aborted || visibleTiles.size >= cameraTour.openingFallbackMinTiles || visibleTiles.has(tile)) return;
         visibleTiles.add(tile);
+        updateLoadingStatus();
         notifyLoad();
       });
-      removeVisibilityListeners.push(removeListener);
-      scene.primitives.add(tileset);
-      tilesets.set(url, tileset);
-      scene.requestRender();
-    }).catch((error) => {
-      if (!signal.aborted) console.warn("建物のTilesetを読み込めませんでした", url, error);
-    }).finally(finishRoot);
+      if (removeInitialListener) removeOpeningListeners.push(removeInitialListener);
+      removeOpeningListeners.push(removeVisibleListener);
+    }
+    scene.primitives.add(tileset);
+    tilesets.set(url, tileset);
+    scene.requestRender();
   }
 
-  async function loadStage(urls, source) {
-    if (firstVisible || signal.aborted) return firstVisible;
-    status.textContent = `${source} · 建物タイルを読み込み中`;
-    for (const url of new Set(urls)) {
-      if (!tilesets.has(url)) addTileset(url, source);
+  async function loadStage(urls, name) {
+    source = name;
+    slow = false;
+    updateLoadingStatus();
+    visibilityTimer = setTimeout(() => {
+      slow = true;
+      if (visibleTiles.size === 0) updateLoadingStatus();
+    }, loadTimeouts.visibilityMs);
+
+    const uniqueUrls = new Set(urls);
+    pendingRoots = uniqueUrls.size;
+    for (const url of uniqueUrls) {
+      addTileset(url).catch(fail).finally(() => {
+        pendingRoots--;
+        notifyLoad();
+      });
     }
-    await waitForLoad(() => firstVisible, loadTimeouts.visibilityMs);
-    return firstVisible;
+    await waitForLoad(() => tilesets.size > 0 || pendingRoots === 0);
+    if (signal.aborted || tilesets.size > 0) return !signal.aborted;
+
+    clearTimeout(visibilityTimer);
+    return false;
   }
 
   async function load() {
     if (await loadStage(minatoMiraiTilesets, "PLATEAU 横浜市 LOD2（西区・中区）") || signal.aborted) {
-      return firstVisible;
+      return source;
     }
 
     status.textContent = "横浜市の建物データを照会中";
@@ -318,21 +343,30 @@ function createTilesetLoader(C, viewer, signal) {
       }
       return [];
     });
-    const urls = await Promise.race([catalog, waitForLoad(() => firstVisible, loadTimeouts.catalogMs)]);
+    const urls = await Promise.race([catalog, waitForLoad(() => catalogRequest.signal.aborted, loadTimeouts.catalogMs)]);
     catalogRequest.abort();
-    if (firstVisible || signal.aborted) return firstVisible;
+    notifyLoad();
+    if (signal.aborted) return;
+    if (urls?.length && await loadStage(urls, "PLATEAU 横浜市 LOD2")) return source;
+    if (signal.aborted) return;
+    if (await loadStage([fallbackTileset], "PLATEAU 全国LOD2（代替配信）")) return source;
+    if (signal.aborted) return;
 
-    if (urls?.length) await loadStage(urls, "PLATEAU 横浜市 LOD2");
-    return loadStage([fallbackTileset], "PLATEAU 全国LOD2（代替配信）");
+    throw new Error(`すべての配信元で建物のTilesetを初期化できませんでした。 ${rootErrors.join(" / ")}`);
   }
 
   async function waitForOpening() {
+    await waitForLoad(() => visibleTiles.size > 0);
     const allInitialTilesLoaded = () =>
-      pendingRoots.size === 0 && initialTilesLoaded.size === tilesets.size;
+      pendingRoots === 0 && initialTilesLoaded.size === tilesets.size;
     await waitForLoad(allInitialTilesLoaded, loadTimeouts.initialTilesMs);
-    // Count distinct building tiles so repeated renders of one tile cannot start the tour.
-    await waitForLoad(() => allInitialTilesLoaded() || visibleTiles.size >= cameraTour.openingFallbackMinTiles);
-    for (const remove of removeVisibilityListeners) remove();
+    if (!allInitialTilesLoaded()) {
+      // Count distinct building tiles so repeated renders of one tile cannot start the tour.
+      await waitForLoad(() => visibleTiles.size >= cameraTour.openingFallbackMinTiles);
+    }
+    openingComplete = true;
+    clearTimeout(visibilityTimer);
+    for (const remove of removeOpeningListeners) remove();
     visibleTiles.clear();
   }
 
