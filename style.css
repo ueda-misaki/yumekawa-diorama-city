@@ -65,3 +65,26 @@ footer {
   max-width: calc(100% - 60px);
 }
 footer a { color: inherit; }
+
+#scene::before,
+#scene::after {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: clamp(44px, 13vh, 130px);
+  pointer-events: none;
+  content: "";
+}
+
+#scene::before {
+  top: 0;
+  background: linear-gradient(to bottom, #f5dfedb3, #f5dfed00);
+}
+
+#scene::after {
+  bottom: 0;
+  background: linear-gradient(to top, #f5dfedb3, #f5dfed00);
+}
+
+.panel, footer, #scene .cesium-viewer-bottom { z-index: 2; }

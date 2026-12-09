@@ -1,0 +1,123 @@
+import { cameraTour, ferrisWheel, haze, lighting } from "./config.js";
+
+export function createCameraTour(C, viewer) {
+  const { keyframes, minimumAspectRatio, openingHoldSeconds } = cameraTour;
+  const duration = keyframes.reduce((sum, frame) => sum + frame.seconds, 0);
+  const target = new C.Cartesian3();
+  const offset = new C.HeadingPitchRange();
+
+  return (seconds) => {
+    let elapsed = Math.max(0, seconds - openingHoldSeconds) % duration;
+    let index = 0;
+    while (elapsed >= keyframes[index].seconds) {
+      elapsed -= keyframes[index].seconds;
+      index++;
+    }
+    const from = keyframes[index];
+    const to = keyframes[(index + 1) % keyframes.length];
+    const t = elapsed / from.seconds;
+    const weight = t * t * (3 - 2 * t);
+    const lerp = (key) => C.Math.lerp(from[key], to[key], weight);
+    const turn = C.Math.toRadians(index === keyframes.length - 1
+      ? to.heading + 360 - from.heading : to.heading - from.heading);
+    const { clientWidth, clientHeight } = viewer.scene.canvas;
+    const aspect = Math.max(1, clientWidth) / Math.max(1, clientHeight);
+
+    C.Cartesian3.fromDegrees(lerp("longitude"), lerp("latitude"), lerp("height"), undefined, target);
+    offset.heading = C.Math.zeroToTwoPi(C.Math.toRadians(from.heading) + turn * weight);
+    offset.pitch = C.Math.toRadians(lerp("pitch"));
+    offset.range = lerp("range") * Math.max(1, minimumAspectRatio / aspect);
+    viewer.camera.lookAt(target, offset);
+  };
+}
+
+export function createFerrisWheel(C, scene) {
+  const { longitude, latitude, baseHeight, hubHeight, radius, rimBearingDegrees, gondolas, periodSeconds } = ferrisWheel;
+  const enu = C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(longitude, latitude, baseHeight));
+  const bearing = C.Math.toRadians(rimBearingDegrees);
+  const position = (across, height, depth = 0, result = new C.Cartesian3()) =>
+    C.Matrix4.multiplyByPoint(enu, new C.Cartesian3(
+      Math.sin(bearing) * across + Math.cos(bearing) * depth,
+      Math.cos(bearing) * across - Math.sin(bearing) * depth,
+      height,
+    ), result);
+  const lines = scene.primitives.add(new C.PolylineCollection());
+  const pods = scene.primitives.add(new C.PointPrimitiveCollection());
+  const glow = (color, glowPower) => C.Material.fromType("PolylineGlow", {
+    color: C.Color.fromCssColorString(color), glowPower,
+  });
+
+  const rim = Array.from({ length: 97 }, (_, index) => {
+    const angle = index * C.Math.TWO_PI / 96;
+    return position(radius * Math.cos(angle), hubHeight + radius * Math.sin(angle));
+  });
+  lines.add({ positions: rim, width: 6, material: glow("#ff8fbd", 0.23) });
+  const hub = position(0, hubHeight);
+  for (const side of [-1, 1]) {
+    lines.add({
+      positions: [position(-19, 0, side * 9), hub, position(19, 0, side * 9)],
+      width: 4,
+      material: glow("#d67ca9", 0.12),
+    });
+  }
+
+  const spokesMaterial = glow("#ffb5d4", 0.12);
+  const spokes = Array.from({ length: gondolas }, () => lines.add({ width: 2, material: spokesMaterial }));
+  const cabins = Array.from({ length: gondolas }, (_, index) => pods.add({
+    pixelSize: 8,
+    color: C.Color.fromCssColorString(index % 3 === 0 ? "#fff0bb" : "#ffd5e7"),
+    outlineColor: C.Color.fromCssColorString("#f391bd"),
+    outlineWidth: 1,
+    scaleByDistance: new C.NearFarScalar(300, 1.15, 2200, 0.55),
+  }));
+
+  const rotate = (seconds) => {
+    const rotation = (seconds % periodSeconds) * C.Math.TWO_PI / periodSeconds;
+    for (let index = 0; index < gondolas; index++) {
+      const angle = index * C.Math.TWO_PI / gondolas + rotation;
+      const tip = position(radius * Math.cos(angle), hubHeight + radius * Math.sin(angle));
+      spokes[index].positions = [hub, tip];
+      cabins[index].position = tip;
+    }
+  };
+  rotate(0);
+  return rotate;
+}
+
+export function configureSceneEffects(C, scene) {
+  const opening = cameraTour.keyframes[0];
+  const enu = C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(opening.longitude, opening.latitude));
+  const direction = C.Matrix4.multiplyByPointAsVector(
+    enu, new C.Cartesian3(lighting.east, lighting.north, lighting.up), new C.Cartesian3(),
+  );
+  scene.light = new C.DirectionalLight({ direction, color: C.Color.WHITE, intensity: lighting.intensity });
+  scene.fog.enabled = true;
+  scene.fog.renderable = false;
+  scene.fog.density = haze.density;
+  scene.postProcessStages.add(new C.PostProcessStage({
+    uniforms: {
+      hazeColor: C.Color.fromCssColorString(haze.color),
+      hazeNear: haze.near,
+      hazeFar: haze.far,
+      hazeOpacity: haze.opacity,
+    },
+    fragmentShader: `
+      uniform sampler2D colorTexture;
+      uniform sampler2D depthTexture;
+      uniform vec4 hazeColor;
+      uniform float hazeNear;
+      uniform float hazeFar;
+      uniform float hazeOpacity;
+      in vec2 v_textureCoordinates;
+      void main() {
+        vec4 color = texture(colorTexture, v_textureCoordinates);
+        float depth = texture(depthTexture, v_textureCoordinates).r;
+        vec4 eye = czm_windowToEyeCoordinates(gl_FragCoord.xy, depth);
+        float distanceFromCamera = length(eye.xyz / eye.w);
+        float fog = depth > 0.0 && depth < 1.0
+          ? smoothstep(hazeNear, hazeFar, distanceFromCamera) * hazeOpacity : 0.0;
+        out_FragColor = vec4(mix(color.rgb, hazeColor.rgb, fog), color.a);
+      }
+    `,
+  }));
+}
