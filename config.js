@@ -9,6 +9,7 @@ export const minatoMiraiTilesets = [
 
 export const cameraTour = {
   openingHoldSeconds: 4,
+  openingFallbackMinTiles: 2,
   maximumStepSeconds: 0.1,
   minimumAspectRatio: 0.65,
   // Each duration is the travel time from this pose to the next.
@@ -41,10 +42,14 @@ export const sceneLooks = {
     wheel: { rim: "#ff8fbd", glowPower: 0.23, cabins: ["#fff0bb", "#ffd5e7"], outline: "#f391bd" },
   },
   evening: {
-    light: { east: 0.85, north: 0.24, up: -0.60, intensity: 2.7, color: "#ffbf91" },
+    light: { east: 0.85, north: 0.24, up: -0.60, intensity: 1.6, color: "#ffbf91" },
     backgroundColor: "#ffd1ac",
-    hazeColor: "#ffbf9f",
-    wheel: { rim: "#ff65a6", glowPower: 0.36, cabins: ["#ffbb63", "#ff95cd"], outline: "#fff0c9" },
+    hazeColor: "#ffb596",
+    hazeOpacity: 0.60,
+    wheel: {
+      rim: "#ff65a6", glowPower: 0.36, cabins: ["#ffbb63", "#ff95cd"], outline: "#fff0c9",
+      bulbs: ["#ff89c4", "#ffed88"],
+    },
   },
 };
 export const haze = { near: 2050, far: 4500, opacity: 0.48, density: 0.00008 };
@@ -66,7 +71,7 @@ export const landmarks = [
   { name: "横浜赤レンガ倉庫", longitude: 139.64250, latitude: 35.45200, height: 34, displayDistance: 500 },
   { name: "日本丸メモリアルパーク", longitude: 139.63345, latitude: 35.45448, height: 55, displayDistance: 1200 },
 ];
-export const loadTimeouts = { catalogMs: 8000, tilesetMs: 12000, visibilityMs: 18000 };
+export const loadTimeouts = { catalogMs: 8000, visibilityMs: 25000, initialTilesMs: 25000 };
 export const screenSpaceError = { light: 32, detail: 12 };
 export const resolutionScale = { light: 0.8, detail: 1.0 };
 export const buildingBands = [

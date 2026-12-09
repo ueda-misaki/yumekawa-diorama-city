@@ -43,6 +43,7 @@ body { margin: 0; }
 h1 { margin: 0; font-size: clamp(1.15rem, 4.5vw, 1.55rem); }
 .location { margin: 3px 0 0; color: #6c557e; font-size: .9rem; }
 #status { margin: 10px 0; font-size: .8rem; }
+#reload { margin-bottom: 8px; }
 .controls, .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .controls { font-size: .85rem; }
 .scene-controls { margin-top: 8px; }

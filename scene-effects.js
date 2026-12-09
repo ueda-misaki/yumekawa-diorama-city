@@ -70,6 +70,11 @@ export function createFerrisWheel(C, scene) {
     outlineWidth: 1,
     scaleByDistance: new C.NearFarScalar(300, 1.15, 2200, 0.55),
   }));
+  const bulbs = Array.from({ length: gondolas }, () => pods.add({
+    show: false,
+    pixelSize: 7,
+    outlineWidth: 2,
+  }));
 
   const rotate = (seconds) => {
     const rotation = (seconds % periodSeconds) * C.Math.TWO_PI / periodSeconds;
@@ -78,9 +83,12 @@ export function createFerrisWheel(C, scene) {
       const tip = position(radius * Math.cos(angle), hubHeight + radius * Math.sin(angle));
       spokes[index].positions = [hub, tip];
       cabins[index].position = tip;
+      // Offset the lights slightly inside the rim so the cabins remain visible.
+      const bulbRadius = radius - 3;
+      bulbs[index].position = position(bulbRadius * Math.cos(angle), hubHeight + bulbRadius * Math.sin(angle));
     }
   };
-  function setLook({ rim, glowPower, cabins: colors, outline }) {
+  function setLook({ rim, glowPower, cabins: colors, outline, bulbs: bulbColors }) {
     rimMaterial.uniforms.color = C.Color.fromCssColorString(rim);
     rimMaterial.uniforms.glowPower = glowPower;
     const cabinColors = colors.map((color) => C.Color.fromCssColorString(color));
@@ -88,6 +96,15 @@ export function createFerrisWheel(C, scene) {
     for (const [index, cabin] of cabins.entries()) {
       cabin.color = cabinColors[index % 3 === 0 ? 0 : 1];
       cabin.outlineColor = outlineColor;
+    }
+    const lights = bulbColors?.map((color) => C.Color.fromCssColorString(color));
+    for (const [index, bulb] of bulbs.entries()) {
+      bulb.show = Boolean(lights);
+      if (lights) {
+        const color = lights[index % lights.length];
+        bulb.color = color;
+        bulb.outlineColor = color.withAlpha(0.35);
+      }
     }
   }
   rotate(0);
@@ -104,11 +121,11 @@ export function createLandmarkLabels(C, viewer) {
       text: name,
       font: `600 ${fontSize}px sans-serif`,
       fillColor: C.Color.WHITE,
-      outlineColor: C.Color.fromCssColorString("#963c66"),
+      outlineColor: C.Color.fromCssColorString("#51213d"),
       outlineWidth: 3,
       style: C.LabelStyle.FILL_AND_OUTLINE,
       showBackground: true,
-      backgroundColor: C.Color.fromCssColorString("#fff4d4c9"),
+      backgroundColor: C.Color.fromCssColorString("#fff4d4e6"),
       backgroundPadding: new C.Cartesian2(6, 4),
       verticalOrigin: C.VerticalOrigin.BOTTOM,
       scaleByDistance: new C.NearFarScalar(...distanceScale),
@@ -185,7 +202,7 @@ export function configureSceneEffects(C, scene) {
   gradeStage.enabled = colorGrade.enabled;
 
   return (mode) => {
-    const { light, backgroundColor, hazeColor } = sceneLooks[mode];
+    const { light, backgroundColor, hazeColor, hazeOpacity = haze.opacity } = sceneLooks[mode];
     const direction = C.Matrix4.multiplyByPointAsVector(
       enu, new C.Cartesian3(light.east, light.north, light.up), new C.Cartesian3(),
     );
@@ -194,6 +211,7 @@ export function configureSceneEffects(C, scene) {
     });
     scene.backgroundColor = C.Color.fromCssColorString(backgroundColor);
     hazeStage.uniforms.hazeColor = C.Color.fromCssColorString(hazeColor);
+    hazeStage.uniforms.hazeOpacity = hazeOpacity;
     scene.requestRender();
   };
 }
