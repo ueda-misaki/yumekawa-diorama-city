@@ -1,20 +1,23 @@
 import { cameraTour, colorGrade, ferrisWheel, haze, landmarks, sceneLooks } from "./config.js";
 
-export function createCameraTour(C, viewer) {
+export function createCameraTour(C, viewer, initialView) {
   const { keyframes, minimumAspectRatio, openingHoldSeconds } = cameraTour;
   const duration = keyframes.reduce((sum, frame) => sum + frame.seconds, 0);
   const target = new C.Cartesian3();
   const offset = new C.HeadingPitchRange();
 
   return (seconds) => {
-    let elapsed = Math.max(0, seconds - openingHoldSeconds) % duration;
+    const sinceHold = Math.max(0, seconds - openingHoldSeconds);
+    const introSeconds = initialView?.seconds ?? 0;
+    const inIntro = sinceHold < introSeconds;
+    let elapsed = inIntro ? sinceHold : (sinceHold - introSeconds) % duration;
     let index = 0;
     while (elapsed >= keyframes[index].seconds) {
       elapsed -= keyframes[index].seconds;
       index++;
     }
-    const from = keyframes[index];
-    const to = keyframes[(index + 1) % keyframes.length];
+    const from = inIntro ? initialView : keyframes[index];
+    const to = inIntro ? keyframes[0] : keyframes[(index + 1) % keyframes.length];
     const t = elapsed / from.seconds;
     const weight = t * t * (3 - 2 * t);
     const lerp = (key) => C.Math.lerp(from[key], to[key], weight);

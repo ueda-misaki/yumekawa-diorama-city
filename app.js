@@ -1,6 +1,7 @@
 import {
-  buildingBands, cameraTour, catalogUrl, fallbackTileset, minatoMiraiTilesets, minatoMiraiWardCodes,
-  loadTimeouts, resolutionScale, sceneLooks, screenSpaceError, yokohamaCityCode,
+  buildingBands, buildingHeightOffset, buildingTintAlpha, cameraTour, catalogUrl, fallbackTileset, initialCameraViews,
+  groundHeightOffset, groundTilesets, loadTimeouts, minatoMiraiTilesets, minatoMiraiWardCodes,
+  resolutionScale, sceneLooks, screenSpaceError, yokohamaCityCode,
 } from "./config.js";
 import { configureSceneEffects, createCameraTour, createFerrisWheel, createLandmarkLabels } from "./scene-effects.js";
 
@@ -33,8 +34,8 @@ async function findYokohamaTilesets(signal) {
   const buildings = datasets.filter((entry) =>
     entry.city_code === yokohamaCityCode && entry.type_en === "bldg" &&
     entry.format === "3D Tiles" && Number(entry.lod) === 2 &&
-    !entry.interior && typeof entry.url === "string" && entry.url.startsWith("https://")
-  ).sort((a, b) => b.year - a.year || Number(a.texture === true) - Number(b.texture === true));
+    entry.texture === true && !entry.interior && typeof entry.url === "string" && entry.url.startsWith("https://")
+  ).sort((a, b) => b.year - a.year);
 
   const wards = minatoMiraiWardCodes.map((code) => buildings.find((entry) => entry.ward_code === code));
   const city = buildings.find((entry) => !entry.ward_code);
@@ -42,7 +43,20 @@ async function findYokohamaTilesets(signal) {
   return wards.filter(Boolean).map((entry) => entry.url);
 }
 
+function heightOffsetMatrix(C, tileset, meters) {
+  const ellipsoid = C.Ellipsoid.WGS84;
+  const center = ellipsoid.cartesianToCartographic(tileset.boundingSphere.center);
+  const up = ellipsoid.geodeticSurfaceNormalCartographic(center);
+  const translation = C.Cartesian3.multiplyByScalar(up, meters, new C.Cartesian3());
+  return C.Matrix4.fromTranslation(translation);
+}
+
 async function start() {
+  const params = new URLSearchParams(location.search);
+  const initialLook = params.get("mode") === "dusk" ? "evening" : "day";
+  const view = params.get("view");
+  const initialView = Object.hasOwn(initialCameraViews, view) ? initialCameraViews[view] : undefined;
+  const autoplay = params.get("tour") !== "off";
   const C = window.Cesium;
   if (!C) throw new Error("CesiumJS を取得できませんでした。");
   C.Ion.defaultAccessToken = undefined;
@@ -88,10 +102,11 @@ async function start() {
   try {
     scene.renderError.addEventListener((_scene, error) => fail(error));
     scene.globe.baseColor = C.Color.fromCssColorString("#dce8ea");
+    scene.globe.depthTestAgainstTerrain = true;
     scene.screenSpaceCameraController.enableInputs = false;
     viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
-      url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
-      maximumLevel: 16,
+      url: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg",
+      maximumLevel: 18,
       rectangle: C.Rectangle.fromDegrees(139.58, 35.40, 139.70, 35.51),
     }));
 
@@ -104,7 +119,7 @@ async function start() {
       day.setAttribute("aria-pressed", String(mode === "day"));
       evening.setAttribute("aria-pressed", String(mode === "evening"));
     }
-    selectSceneLook("day");
+    selectSceneLook(initialLook);
     day.disabled = false;
     evening.disabled = false;
     day.addEventListener("click", () => selectSceneLook("day"), { signal });
@@ -115,12 +130,12 @@ async function start() {
     labels.disabled = false;
     labels.addEventListener("change", () => showLabels(labels.checked), { signal });
 
-    const moveCamera = createCameraTour(C, viewer);
+    const moveCamera = createCameraTour(C, viewer, initialView);
     moveCamera(0);
 
     const clock = viewer.clock;
     clock.clockStep = C.ClockStep.SYSTEM_CLOCK;
-    let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let playing = autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     let seconds = 0;
     let previousTime;
     const clockSample = new C.JulianDate();
@@ -178,6 +193,7 @@ async function start() {
     });
 
     const loading = createTilesetLoader(C, viewer, signal, fail);
+    loading.loadGround();
     const source = await loading.load();
     if (signal.aborted) return;
 
@@ -201,13 +217,14 @@ function createTilesetLoader(C, viewer, signal, fail) {
     color: {
       conditions: [
         ...buildingBands.map(({ minimum, color }) => [
-          `${H} ${minimum === 0 ? ">" : ">="} ${minimum}`, `color('${color}')`,
+          `${H} ${minimum === 0 ? ">" : ">="} ${minimum}`, `color('${color}', ${buildingTintAlpha})`,
         ]),
-        ["true", "color('#eadde8')"],
+        ["true", `color('#eadde8', ${buildingTintAlpha})`],
       ],
     },
   });
   const tilesets = new Map();
+  const ground = new Set();
   const mode = () => light.checked ? "light" : "detail";
   let source;
   let pendingRoots = 0;
@@ -226,7 +243,9 @@ function createTilesetLoader(C, viewer, signal, fail) {
 
   function applyDetail() {
     viewer.resolutionScale = resolutionScale[mode()];
-    for (const tileset of tilesets.values()) tileset.maximumScreenSpaceError = screenSpaceError[mode()];
+    for (const tileset of [...tilesets.values(), ...ground]) {
+      tileset.maximumScreenSpaceError = screenSpaceError[mode()];
+    }
     scene.requestRender();
   }
 
@@ -267,7 +286,8 @@ function createTilesetLoader(C, viewer, signal, fail) {
       tileset = await C.Cesium3DTileset.fromUrl(url, {
         maximumScreenSpaceError: screenSpaceError[mode()],
         shadows: C.ShadowMode.DISABLED,
-        colorBlendMode: C.Cesium3DTileColorBlendMode.REPLACE,
+        colorBlendMode: C.Cesium3DTileColorBlendMode.MIX,
+        colorBlendAmount: 0.5,
       });
     } catch (error) {
       if (!signal.aborted) {
@@ -282,6 +302,7 @@ function createTilesetLoader(C, viewer, signal, fail) {
       return;
     }
 
+    tileset.modelMatrix = heightOffsetMatrix(C, tileset, buildingHeightOffset);
     tileset.style = style;
     tileset.maximumScreenSpaceError = screenSpaceError[mode()];
     tileset.tileFailed.addEventListener((error) => console.warn(error.message, error.url));
@@ -331,7 +352,7 @@ function createTilesetLoader(C, viewer, signal, fail) {
   }
 
   async function load() {
-    if (await loadStage(minatoMiraiTilesets, "PLATEAU 横浜市 LOD2（西区・中区）") || signal.aborted) {
+    if (await loadStage(minatoMiraiTilesets, "PLATEAU 横浜市 LOD2（西区・中区・テクスチャ付き）") || signal.aborted) {
       return source;
     }
 
@@ -370,7 +391,30 @@ function createTilesetLoader(C, viewer, signal, fail) {
     visibleTiles.clear();
   }
 
-  return { load, waitForOpening };
+  async function addGroundTileset({ type, url }) {
+    const tileset = await C.Cesium3DTileset.fromUrl(url, { shadows: C.ShadowMode.DISABLED });
+    if (signal.aborted) {
+      tileset.destroy();
+      return;
+    }
+
+    tileset.modelMatrix = heightOffsetMatrix(C, tileset, groundHeightOffset);
+    tileset.maximumScreenSpaceError = screenSpaceError[mode()];
+    tileset.tileFailed.addEventListener((error) => console.warn(type, error.message, error.url));
+    scene.primitives.add(tileset);
+    ground.add(tileset);
+    scene.requestRender();
+  }
+
+  function loadGround() {
+    for (const entry of groundTilesets) {
+      addGroundTileset(entry).catch((error) => {
+        if (!signal.aborted) console.warn("地面のTilesetを読み込めませんでした", entry.type, error);
+      });
+    }
+  }
+
+  return { load, loadGround, waitForOpening };
 }
 
 start().catch((error) => showFailure(error));

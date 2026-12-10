@@ -2,10 +2,18 @@ export const catalogUrl = "https://api.plateauview.mlit.go.jp/datacatalog/platea
 export const fallbackTileset = "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod2-latest/tileset.json";
 export const yokohamaCityCode = "14100";
 export const minatoMiraiWardCodes = ["14103", "14104"];
+// PLATEAU catalog: Yokohama 2024, textured 3D Tiles.
 export const minatoMiraiTilesets = [
-  "https://assets.cms.plateau.reearth.io/assets/72/f0f73f-48ab-4661-a6b6-38290e2e05fb/14100_yokohama-shi_city_2024_citygml_2_op_bldg_3dtiles_14103_nishi-ku_lod2_no_texture/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/db/a01618-1d97-4212-ba0f-4bee03df7a43/14100_yokohama-shi_city_2024_citygml_2_op_bldg_3dtiles_14104_naka-ku_lod2_no_texture/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/4a/84f474-71c4-4b33-a328-0c5798b79f2f/14100_yokohama-shi_city_2024_citygml_2_op_bldg_3dtiles_14103_nishi-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/94/a960a4-7e19-439f-8249-b743e939102a/14100_yokohama-shi_city_2024_citygml_2_op_bldg_3dtiles_14104_naka-ku_lod2/tileset.json",
 ];
+export const groundTilesets = [
+  { type: "tran", url: "https://assets.cms.plateau.reearth.io/assets/51/8e3f96-c5d3-4d89-9397-0aa810b096f7/14100_yokohama-shi_city_2024_citygml_2_op_tran_3dtiles_lod3/tileset.json" },
+  { type: "squr", url: "https://assets.cms.plateau.reearth.io/assets/c1/caa807-fdfd-4d82-a2c6-8f1f500c4106/14100_yokohama-shi_city_2024_citygml_2_op_squr_3dtiles_lod3/tileset.json" },
+];
+export const buildingTintAlpha = 0.5;
+export const buildingHeightOffset = -2.5;
+export const groundHeightOffset = 0.3;
 
 export const cameraTour = {
   openingHoldSeconds: 4,
@@ -23,10 +31,15 @@ export const cameraTour = {
   ],
 };
 
+export const initialCameraViews = {
+  top: { longitude: 139.635, latitude: 35.4553, height: 10, heading: 315, pitch: -85, range: 2600, seconds: 4 },
+  close: { longitude: 139.63167, latitude: 35.45472, height: 65, heading: 315, pitch: -12, range: 350, seconds: 4 },
+};
+
 export const ferrisWheel = {
   longitude: 139.6369,
   latitude: 35.4553,
-  baseHeight: 8,
+  baseHeight: 8 + buildingHeightOffset,
   hubHeight: 58,
   radius: 50,
   faceBearingDegrees: 135,
