@@ -1,9 +1,9 @@
 import {
-  buildingBands, buildingHeightOffset, buildingTintAlpha, cameraTour, catalogUrl, fallbackTileset, initialCameraViews,
+  buildingBands, buildingHeightOffset, cameraTour, catalogUrl, fallbackTileset, initialCameraViews,
   groundHeightOffset, groundTilesets, loadTimeouts, minatoMiraiTilesets, minatoMiraiWardCodes,
   resolutionScale, sceneLooks, screenSpaceError, yokohamaCityCode,
-} from "./config.js";
-import { configureSceneEffects, createCameraTour, createFerrisWheel, createLandmarkLabels } from "./scene-effects.js";
+} from "./config.js?v=8";
+import { configureSceneEffects, createCameraTour, createFerrisWheel, createLandmarkLabels } from "./scene-effects.js?v=8";
 
 const status = document.querySelector("#status");
 const reload = document.querySelector("#reload");
@@ -217,9 +217,9 @@ function createTilesetLoader(C, viewer, signal, fail) {
     color: {
       conditions: [
         ...buildingBands.map(({ minimum, color }) => [
-          `${H} ${minimum === 0 ? ">" : ">="} ${minimum}`, `color('${color}', ${buildingTintAlpha})`,
+          `${H} ${minimum === 0 ? ">" : ">="} ${minimum}`, `color('${color}')`,
         ]),
-        ["true", `color('#eadde8', ${buildingTintAlpha})`],
+        ["true", `color('#eadde8')`],
       ],
     },
   });

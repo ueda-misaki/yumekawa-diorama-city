@@ -11,8 +11,7 @@ export const groundTilesets = [
   { type: "tran", url: "https://assets.cms.plateau.reearth.io/assets/51/8e3f96-c5d3-4d89-9397-0aa810b096f7/14100_yokohama-shi_city_2024_citygml_2_op_tran_3dtiles_lod3/tileset.json" },
   { type: "squr", url: "https://assets.cms.plateau.reearth.io/assets/c1/caa807-fdfd-4d82-a2c6-8f1f500c4106/14100_yokohama-shi_city_2024_citygml_2_op_squr_3dtiles_lod3/tileset.json" },
 ];
-export const buildingTintAlpha = 0.5;
-export const buildingHeightOffset = -2.5;
+export const buildingHeightOffset = -5;
 export const groundHeightOffset = 0.3;
 
 export const cameraTour = {

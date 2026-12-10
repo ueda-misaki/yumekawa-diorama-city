@@ -137,3 +137,11 @@ Node.js の構文検査と `git diff --check` は通過。カタログ応答と�
 - キャプチャ用の指定例は `?mode=dusk&view=opening&tour=off`、`?view=top&tour=off`、`?view=close&tour=off`。
 
 Node.js の構文検査（`app.js`、`config.js`、`scene-effects.js`）と `git diff --check` は通過。URL パラメータとカメラのモック7ケースで、3項目の有効値・不正値・省略時の既定動作、動きの軽減設定、開幕保持の姿勢、従来のツアー始点への遷移を確認した。実ブラウザでの構図とキャプチャは未確認。
+
+## Round 8 半透明と浮きの修正
+
+- 建物の高さ帯と既定色の `color()` からアルファ引数を削除し、既定値の `1.0` で不透明にした。外壁テクスチャへの着色は引き続き MIX の `colorBlendAmount = 0.5` で調整する。
+- 基壇やデッキ上の建物の足元に見える隙間を抑えるため、建物の高さ補正を `-5 m` に変更した。連動する観覧車の基準高度は `3 m` になった。
+- GitHub Pages の CDN で新旧ファイルが混在する問題への対策として、HTML の JavaScript・CSS 参照と、JavaScript のローカルモジュールの import パスに `?v=8` を付けた。
+
+Node.js の構文検査（`app.js`、`config.js`、`scene-effects.js`）と `git diff --check` は通過。モックでは全高さ帯と既定色のアルファが `1`、MIX の混合率が `0.5`、建物の移動量が `-5 m`、観覧車の基準高度が `3 m` であることを確認した。修正後の実ブラウザ描画は未確認。

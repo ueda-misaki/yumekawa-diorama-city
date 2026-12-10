@@ -1,4 +1,4 @@
-import { cameraTour, colorGrade, ferrisWheel, haze, landmarks, sceneLooks } from "./config.js";
+import { cameraTour, colorGrade, ferrisWheel, haze, landmarks, sceneLooks } from "./config.js?v=8";
 
 export function createCameraTour(C, viewer, initialView) {
   const { keyframes, minimumAspectRatio, openingHoldSeconds } = cameraTour;
