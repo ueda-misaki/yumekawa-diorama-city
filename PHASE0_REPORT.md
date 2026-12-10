@@ -145,3 +145,11 @@ Node.js の構文検査（`app.js`、`config.js`、`scene-effects.js`）と `git
 - GitHub Pages の CDN で新旧ファイルが混在する問題への対策として、HTML の JavaScript・CSS 参照と、JavaScript のローカルモジュールの import パスに `?v=8` を付けた。
 
 Node.js の構文検査（`app.js`、`config.js`、`scene-effects.js`）と `git diff --check` は通過。モックでは全高さ帯と既定色のアルファが `1`、MIX の混合率が `0.5`、建物の移動量が `-5 m`、観覧車の基準高度が `3 m` であることを確認した。修正後の実ブラウザ描画は未確認。
+
+## Round 9 地形と乗算ティント
+
+- Cesium の `CustomHeightmapTerrainProvider` を Viewer に設定し、地理院の標高タイル `dem_png`（DEM10B）から Web メルカトルの 64 × 64 標高マップを生成する。レベル 14 までは要求レベルを使い、それより上ではレベル 14 の親タイルの該当範囲をサンプリングする。画像は CORS を指定して読み込み、Canvas から取得した RGB をメートルに変換する。`(128, 0, 0)` と画像取得・読み取りの失敗は高さ 0 とし、負標高は地理院の符号付き 24 ビット仕様に従う。[地理院の標高タイル仕様](https://maps.gsi.go.jp/development/demtile.html)
+- 地表の深度テストを無効にし、建物の高さ補正を −2 m、道路・広場を +0.3 m とした。建物の補正に連動する観覧車の基準高度は 6 m。
+- 建物の色付けを `HIGHLIGHT` の乗算ティントに切り替え、`colorBlendAmount` を削除した。高さ帯と凡例には明るいパステル4色を使い、建物スタイルの色はすべてアルファ引数を省略した。HTML の CSS・JavaScript 参照とローカルモジュールの import を `?v=9` に更新した。
+
+Node.js の構文検査（`app.js`、`config.js`、`scene-effects.js`、`terrain.js`）と `git diff --check` は通過。モックで既知 RGB から正・負の標高への変換、欠損値と画像取得失敗時の高さ 0、レベル 14 の親タイルからの範囲サンプリングと取得共有を確認した。Viewer の地形プロバイダーと深度テスト設定、建物の乗算モードと全スタイル色、建物・道路・広場の補正値も確認した。実ブラウザでの地形表示、建物の接地と外壁の見え方は未確認。

@@ -2,8 +2,9 @@ import {
   buildingBands, buildingHeightOffset, cameraTour, catalogUrl, fallbackTileset, initialCameraViews,
   groundHeightOffset, groundTilesets, loadTimeouts, minatoMiraiTilesets, minatoMiraiWardCodes,
   resolutionScale, sceneLooks, screenSpaceError, yokohamaCityCode,
-} from "./config.js?v=8";
-import { configureSceneEffects, createCameraTour, createFerrisWheel, createLandmarkLabels } from "./scene-effects.js?v=8";
+} from "./config.js?v=9";
+import { configureSceneEffects, createCameraTour, createFerrisWheel, createLandmarkLabels } from "./scene-effects.js?v=9";
+import { createTerrainProvider } from "./terrain.js?v=9";
 
 const status = document.querySelector("#status");
 const reload = document.querySelector("#reload");
@@ -73,6 +74,7 @@ async function start() {
     navigationHelpButton: false,
     fullscreenButton: false,
     shadows: false,
+    terrainProvider: createTerrainProvider(C),
     terrainShadows: C.ShadowMode.DISABLED,
     useBrowserRecommendedResolution: true,
     msaaSamples: 1,
@@ -102,7 +104,7 @@ async function start() {
   try {
     scene.renderError.addEventListener((_scene, error) => fail(error));
     scene.globe.baseColor = C.Color.fromCssColorString("#dce8ea");
-    scene.globe.depthTestAgainstTerrain = true;
+    scene.globe.depthTestAgainstTerrain = false;
     scene.screenSpaceCameraController.enableInputs = false;
     viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
       url: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg",
@@ -219,7 +221,7 @@ function createTilesetLoader(C, viewer, signal, fail) {
         ...buildingBands.map(({ minimum, color }) => [
           `${H} ${minimum === 0 ? ">" : ">="} ${minimum}`, `color('${color}')`,
         ]),
-        ["true", `color('#eadde8')`],
+        ["true", `color('#fff0f8')`],
       ],
     },
   });
@@ -286,8 +288,7 @@ function createTilesetLoader(C, viewer, signal, fail) {
       tileset = await C.Cesium3DTileset.fromUrl(url, {
         maximumScreenSpaceError: screenSpaceError[mode()],
         shadows: C.ShadowMode.DISABLED,
-        colorBlendMode: C.Cesium3DTileColorBlendMode.MIX,
-        colorBlendAmount: 0.5,
+        colorBlendMode: C.Cesium3DTileColorBlendMode.HIGHLIGHT,
       });
     } catch (error) {
       if (!signal.aborted) {

@@ -11,7 +11,7 @@ export const groundTilesets = [
   { type: "tran", url: "https://assets.cms.plateau.reearth.io/assets/51/8e3f96-c5d3-4d89-9397-0aa810b096f7/14100_yokohama-shi_city_2024_citygml_2_op_tran_3dtiles_lod3/tileset.json" },
   { type: "squr", url: "https://assets.cms.plateau.reearth.io/assets/c1/caa807-fdfd-4d82-a2c6-8f1f500c4106/14100_yokohama-shi_city_2024_citygml_2_op_squr_3dtiles_lod3/tileset.json" },
 ];
-export const buildingHeightOffset = -5;
+export const buildingHeightOffset = -2;
 export const groundHeightOffset = 0.3;
 
 export const cameraTour = {
@@ -87,8 +87,8 @@ export const loadTimeouts = { catalogMs: 8000, visibilityMs: 25000, initialTiles
 export const screenSpaceError = { light: 32, detail: 12 };
 export const resolutionScale = { light: 0.8, detail: 1.0 };
 export const buildingBands = [
-  { minimum: 140, color: "#fdf3d5" },
-  { minimum: 60, color: "#c9ecde" },
-  { minimum: 20, color: "#ded3f8" },
-  { minimum: 0, color: "#f6d2e0" },
+  { minimum: 140, color: "#fff6da" },
+  { minimum: 60, color: "#dcffec" },
+  { minimum: 20, color: "#e6dfff" },
+  { minimum: 0, color: "#ffd9ec" },
 ];

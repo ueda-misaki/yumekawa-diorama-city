@@ -67,10 +67,10 @@ input { accent-color: #745989; }
 .legend { list-style: none; padding: 0; margin: 10px 0 0; font-size: .75rem; }
 .legend li { display: flex; align-items: center; gap: 4px; }
 .legend i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #40345135; }
-.pink { background: #f6d2e0; }
-.lavender { background: #ded3f8; }
-.mint { background: #c9ecde; }
-.cream { background: #fdf3d5; }
+.pink { background: #ffd9ec; }
+.lavender { background: #e6dfff; }
+.mint { background: #dcffec; }
+.cream { background: #fff6da; }
 
 footer {
   bottom: calc(26px + env(safe-area-inset-bottom));
